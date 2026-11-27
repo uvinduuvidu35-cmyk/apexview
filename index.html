@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TradingView — Pro Charting Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- TradingView Lightweight Charts Library v4.2.0 -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            tv: {
+              bg: 'var(--tv-bg)',
+              sidebar: 'var(--tv-sidebar)',
+              card: 'var(--tv-card)',
+              hover: 'var(--tv-hover)',
+              border: 'var(--tv-border)',
+              text: 'var(--tv-text)',
+              muted: 'var(--tv-muted)',
+              bull: '#089981',
+              bear: '#f23645',
+              blue: '#2962ff'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --tv-bg: #ffffff;
+      --tv-sidebar: #ffffff;
+      --tv-card: #f8f9fd;
+      --tv-hover: #f0f3fa;
+      --tv-border: #e0e3eb;
+      --tv-text: #131722;
+      --tv-muted: #787b86;
+    }
+    .dark {
+      --tv-bg: #131722;
+      --tv-sidebar: #1e222d;
+      --tv-card: #1e222d;
+      --tv-hover: #2a2e39;
+      --tv-border: #2a2e39;
+      --tv-text: #d1d4dc;
+      --tv-muted: #787b86;
+    }
+    body {
+      background-color: var(--tv-bg);
+      color: var(--tv-text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--tv-border); border-radius: 3px; }
+
+    .tool-btn.active {
+      background-color: var(--tv-hover) !important;
+      color: #2962ff !important;
+    }
+    .tv-menu-popup {
+      display: none;
+      position: absolute;
+      left: 100%;
+      top: 0;
+      margin-left: 4px;
+      z-index: 100;
+      width: 280px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--tv-sidebar);
+      border: 1px solid var(--tv-border);
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+    .tool-group.open .tv-menu-popup {
+      display: block;
+    }
+    .menu-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--tv-text);
+      transition: background-color 0.1s;
+    }
+    .menu-row:hover {
+      background-color: var(--tv-hover);
+    }
+    .menu-row.active {
+      background-color: rgba(41, 98, 255, 0.12);
+      color: #2962ff;
+      font-weight: 600;
+    }
+    #drawingSvg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 25;
+      pointer-events: all;
+    }
+    .drawing-item { cursor: pointer; }
+    .drawing-item:hover { filter: drop-shadow(0 0 3px #2962ff); }
+    .modal-backdrop {
+      background-color: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(2px);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-tv-bg text-tv-text text-xs antialiased">
+
+  <!-- ==================== 1. TOP HEADER ==================== -->
+  <header class="h-11 border-b border-tv-border bg-tv-sidebar flex items-center justify-between px-2 shrink-0 z-30 select-none">
+    <div class="flex items-center gap-1">
+      <button class="w-7 h-7 rounded-full bg-[#2962ff] text-white font-bold flex items-center justify-center text-xs hover:opacity-90 transition mr-1" title="User Profile">
+        TV
+      </button>
+
+      <!-- Symbol Search Button -->
+      <button id="symbolSearchBtn" onclick="openModal('symbolModal')" class="flex items-center gap-1.5 px-2.5 py-1 rounded hover:bg-tv-hover font-bold text-xs text-tv-text transition border border-tv-border">
+        <svg class="w-3.5 h-3.5 text-tv-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <span id="headerSymbol">AAPL</span>
+      </button>
+
+      <div class="h-4 w-[1px] bg-tv-border mx-1"></div>
+
+      <!-- Timeframe Buttons -->
+      <div class="flex items-center gap-0.5">
+        <button onclick="setTimeframe('1m')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">1m</button>
+        <button onclick="setTimeframe('5m')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">5m</button>
+        <button onclick="setTimeframe('15m')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">15m</button>
+        <button onclick="setTimeframe('1h')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">1h</button>
+        <button onclick="setTimeframe('4h')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">4h</button>
+        <button onclick="setTimeframe('1D')" class="tf-btn active-tf px-1.5 py-1 rounded bg-tv-hover text-tv-blue font-bold">D</button>
+        <button onclick="setTimeframe('1W')" class="tf-btn px-1.5 py-1 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text font-medium">W</button>
+      </div>
+
+      <div class="h-4 w-[1px] bg-tv-border mx-1"></div>
+
+      <!-- Chart Type Dropdown Menu -->
+      <div class="relative">
+        <button id="chartTypeBtn" onclick="toggleDropdown('chartTypeDropdown')" class="flex items-center gap-1 px-2 py-1 rounded hover:bg-tv-hover text-tv-text font-medium" title="Chart Style">
+          <svg id="chartTypeIcon" class="w-4 h-4 text-tv-blue" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="5" y="6" width="3" height="12" rx="0.5"/><line x1="6.5" y1="2" x2="6.5" y2="6" stroke="currentColor" stroke-width="1.5"/><line x1="6.5" y1="18" x2="6.5" y2="22" stroke="currentColor" stroke-width="1.5"/><rect x="15" y="4" width="3" height="10" rx="0.5"/><line x1="16.5" y1="1" x2="16.5" y2="4" stroke="currentColor" stroke-width="1.5"/><line x1="16.5" y1="14" x2="16.5" y2="20" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+          <span id="chartTypeName" class="hidden sm:inline">Candles</span>
+          <svg class="w-3 h-3 text-tv-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+
+        <div id="chartTypeDropdown" class="hidden absolute left-0 top-full mt-1 w-44 bg-tv-sidebar border border-tv-border rounded shadow-xl py-1 z-50">
+          <div class="menu-row active" onclick="setChartType('candlestick', 'Candles')"><span>Candles</span><span class="text-xs text-tv-muted">Alt+1</span></div>
+          <div class="menu-row" onclick="setChartType('bar', 'Bars')"><span>Bars</span><span class="text-xs text-tv-muted">Alt+2</span></div>
+          <div class="menu-row" onclick="setChartType('hollow', 'Hollow Candles')"><span>Hollow Candles</span></div>
+          <div class="menu-row" onclick="setChartType('line', 'Line')"><span>Line</span><span class="text-xs text-tv-muted">Alt+3</span></div>
+          <div class="menu-row" onclick="setChartType('area', 'Area')"><span>Area</span><span class="text-xs text-tv-muted">Alt+4</span></div>
+          <div class="menu-row" onclick="setChartType('baseline', 'Baseline')"><span>Baseline</span></div>
+        </div>
+      </div>
+
+      <!-- Indicators Modal Button (fx) -->
+      <button id="openIndicatorsBtn" onclick="openModal('indicatorsModal')" class="flex items-center gap-1 px-2.5 py-1 rounded hover:bg-tv-hover text-tv-text font-medium border border-tv-border/50" title="Indicators & Metrics (/)">
+        <svg class="w-4 h-4 text-tv-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span class="font-serif italic font-bold">fx</span>
+        <span>Indicators</span>
+      </button>
+
+      <!-- Alert Button -->
+      <button onclick="triggerAlertModal()" class="flex items-center gap-1 p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Create Alert (Alt+A)">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </button>
+
+      <!-- Replay Button -->
+      <button id="btnReplay" onclick="toggleReplayMode()" class="flex items-center gap-1 p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Bar Replay">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.334 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+        <span class="text-[11px] hidden md:inline">Replay</span>
+      </button>
+
+      <div class="h-4 w-[1px] bg-tv-border mx-1"></div>
+
+      <!-- Undo / Redo -->
+      <button onclick="undoDrawing()" class="p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Undo Drawing (Ctrl+Z)">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a5 5 0 015 5v2M3 10l6-6M3 10l6 6"/></svg>
+      </button>
+      <button onclick="redoDrawing()" class="p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Redo Drawing (Ctrl+Y)">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10H11a5 5 0 00-5 5v2m15-7l-6-6m6 6l-6 6"/></svg>
+      </button>
+    </div>
+
+    <!-- Right Header Controls -->
+    <div class="flex items-center gap-1.5">
+      <!-- Dark / Light Theme Toggle -->
+      <button onclick="toggleTheme()" class="p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Toggle Dark/Light Mode">
+        <svg id="themeIconSun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <svg id="themeIconMoon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+      </button>
+
+      <!-- Fullscreen Toggle -->
+      <button onclick="toggleFullScreen()" class="p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Full Screen (F11)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+      </button>
+
+      <!-- Snapshot / Camera -->
+      <button onclick="takeSnapshot()" class="p-1.5 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text" title="Take a snapshot">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3" stroke-width="2"/></svg>
+      </button>
+
+      <!-- Quick Trade Button -->
+      <button onclick="openOrderModal('BUY')" class="px-3 py-1 rounded bg-tv-card hover:bg-tv-hover border border-tv-border font-bold text-xs text-tv-text transition">
+        Trade
+      </button>
+
+      <button class="px-3 py-1 rounded-full bg-[#2962ff] hover:bg-blue-700 text-white font-bold text-xs transition">
+        Live Market
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 2. MAIN WORKSPACE ==================== -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT VERTICAL TOOLBAR WITH ALL FLYOUT MENUS -->
+    <aside class="w-11 border-r border-tv-border bg-tv-sidebar flex flex-col items-center py-1.5 gap-1 shrink-0 z-40 select-none">
+      
+      <!-- 1. Cursor Mode -->
+      <div class="tool-group relative" id="group-cursor">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text transition flex items-center justify-center relative active" onclick="toggleMenu('cursor')" title="Crosshair & Cursor">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+          <span class="absolute right-0.5 bottom-0.5 text-[7px] text-tv-muted leading-none">‹</span>
+        </button>
+        <div class="tv-menu-popup py-2" id="popup-cursor">
+          <div class="menu-row active" onclick="setCursorMode('crosshair')"><span>Crosshair</span></div>
+          <div class="menu-row" onclick="setCursorMode('dot')"><span>Dot</span></div>
+          <div class="menu-row" onclick="setCursorMode('arrow')"><span>Arrow</span></div>
+          <div class="menu-row" onclick="setCursorMode('eraser')"><span>Eraser</span></div>
+        </div>
+      </div>
+
+      <!-- 2. Lines & Channels Menu -->
+      <div class="tool-group relative" id="group-lines">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-text transition flex items-center justify-center relative" onclick="toggleMenu('lines')" title="Trend Line Tools">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/><circle cx="4" cy="20" r="1.5" fill="currentColor"/><circle cx="20" cy="4" r="1.5" fill="currentColor"/></svg>
+          <span class="absolute right-0.5 bottom-0.5 text-[7px] text-tv-muted leading-none">‹</span>
+        </button>
+        <div class="tv-menu-popup py-2" id="popup-lines">
+          <div class="px-3.5 py-1 text-[11px] font-bold text-tv-muted uppercase tracking-wider">LINES</div>
+          <div class="menu-row active" onclick="selectLineTool('trendline', 'Trendline')"><span>Trendline</span><span class="text-xs text-tv-muted font-mono">Alt + T</span></div>
+          <div class="menu-row" onclick="selectLineTool('ray', 'Ray')"><span>Ray</span></div>
+          <div class="menu-row" onclick="selectLineTool('extendedline', 'Extended line')"><span>Extended line</span></div>
+          <div class="menu-row" onclick="selectLineTool('horizontal', 'Horizontal line')"><span>Horizontal line</span><span class="text-xs text-tv-muted font-mono">Alt + H</span></div>
+          <div class="menu-row" onclick="selectLineTool('horizontalray', 'Horizontal ray')"><span>Horizontal ray</span><span class="text-xs text-tv-muted font-mono">Alt + J</span></div>
+          <div class="menu-row" onclick="selectLineTool('vertical', 'Vertical line')"><span>Vertical line</span><span class="text-xs text-tv-muted font-mono">Alt + V</span></div>
+          <div class="menu-row" onclick="selectLineTool('crossline', 'Crossline')"><span>Crossline</span><span class="text-xs text-tv-muted font-mono">Alt + C</span></div>
+          <div class="px-3.5 py-1 mt-2 border-t border-tv-border/60 pt-2 text-[11px] font-bold text-tv-muted uppercase tracking-wider">CHANNELS</div>
+          <div class="menu-row" onclick="selectLineTool('channel', 'Parallel channel')"><span>Parallel channel</span></div>
+        </div>
+      </div>
+
+      <!-- 3. Fibonacci & Gann -->
+      <div class="tool-group relative" id="group-fib">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text transition flex items-center justify-center relative" onclick="toggleMenu('fib')" title="Gann and Fibonacci Tools">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span class="absolute right-0.5 bottom-0.5 text-[7px] text-tv-muted leading-none">‹</span>
+        </button>
+        <div class="tv-menu-popup py-2" id="popup-fib">
+          <div class="px-3.5 py-1 text-[11px] font-bold text-tv-muted uppercase tracking-wider">FIBONACCI</div>
+          <div class="menu-row" onclick="selectLineTool('fib', 'Fib Retracement')"><span>Fib Retracement</span><span class="text-xs text-tv-muted font-mono">Alt + F</span></div>
+          <div class="menu-row" onclick="selectLineTool('fibchannel', 'Fib Channel')"><span>Fib Channel</span></div>
+        </div>
+      </div>
+
+      <!-- 4. Geometric Shapes (Brush, Rectangle) -->
+      <div class="tool-group relative" id="group-shapes">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text transition flex items-center justify-center relative" onclick="toggleMenu('shapes')" title="Geometric Shapes">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.37 2.63L14 7l3 3 4.37-4.37a2.12 2.12 0 1 0-3-3z"/><path d="M9 12l-7 7v3h3l7-7"/></svg>
+          <span class="absolute right-0.5 bottom-0.5 text-[7px] text-tv-muted leading-none">‹</span>
+        </button>
+        <div class="tv-menu-popup py-2" id="popup-shapes">
+          <div class="menu-row" onclick="selectLineTool('brush', 'Brush')"><span>Brush</span></div>
+          <div class="menu-row" onclick="selectLineTool('rectangle', 'Rectangle / Box')"><span>Rectangle</span></div>
+          <div class="menu-row" onclick="selectLineTool('circle', 'Circle')"><span>Circle</span></div>
+        </div>
+      </div>
+
+      <!-- 5. Annotation (Text) -->
+      <div class="tool-group relative" id="group-text">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text transition flex items-center justify-center" onclick="selectLineTool('text', 'Text')" title="Text Annotation (T)">
+          <span class="font-serif font-bold text-sm">T</span>
+        </button>
+      </div>
+
+      <!-- 6. Prediction and Measurement (Long/Short Position) -->
+      <div class="tool-group relative" id="group-measure">
+        <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text transition flex items-center justify-center relative" onclick="toggleMenu('measure')" title="Prediction & Position">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M7 8v8M12 9v6M17 8v8"/></svg>
+          <span class="absolute right-0.5 bottom-0.5 text-[7px] text-tv-muted leading-none">‹</span>
+        </button>
+        <div class="tv-menu-popup py-2" id="popup-measure">
+          <div class="menu-row" onclick="selectLineTool('longpos', 'Long Position')"><span>Long Position</span></div>
+          <div class="menu-row" onclick="selectLineTool('shortpos', 'Short Position')"><span>Short Position</span></div>
+          <div class="menu-row" onclick="selectLineTool('ruler', 'Measure / Price Range')"><span>Measure / Ruler</span></div>
+        </div>
+      </div>
+
+      <!-- 7. Ruler Tool -->
+      <button class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text flex items-center justify-center" onclick="selectLineTool('ruler', 'Measure')" title="Measure (Shift + Click)">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M7 3l4 4M11 7l4 4M15 11l4 4"/></svg>
+      </button>
+
+      <div class="w-5 border-b border-tv-border my-0.5"></div>
+
+      <!-- 8. Magnet Mode Toggle -->
+      <button id="btnMagnet" onclick="toggleMagnet()" class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text flex items-center justify-center transition" title="Magnet Mode (Snap to OHLC)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3v7a6 6 0 0012 0V3M4 3h4m8 0h4"/></svg>
+      </button>
+
+      <!-- 9. Lock All Drawings Toggle -->
+      <button id="btnLock" onclick="toggleLockDrawings()" class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text flex items-center justify-center transition" title="Lock All Drawings">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" stroke-width="2"/><path d="M8 11V7a4 4 0 018 0v4" stroke-width="2"/></svg>
+      </button>
+
+      <!-- 10. Hide All Drawings Toggle -->
+      <button id="btnHide" onclick="toggleHideDrawings()" class="tool-btn w-8 h-8 rounded hover:bg-tv-hover text-tv-muted hover:text-tv-text flex items-center justify-center transition" title="Hide All Drawings (Ctrl+H)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18"/></svg>
+      </button>
+
+      <!-- 11. Trash / Remove All -->
+      <button onclick="clearAllDrawings()" class="tool-btn w-8 h-8 rounded hover:bg-red-500/20 text-tv-muted hover:text-red-500 flex items-center justify-center transition mt-auto" title="Remove Objects (Del)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </button>
+    </aside>
+
+    <!-- CENTER AREA: CHART CANVAS -->
+    <main class="flex-1 flex flex-col relative overflow-hidden bg-tv-bg" id="chartMainArea">
+      <!-- Direct on-chart Header / Legend -->
+      <div class="absolute top-2.5 left-4 z-20 flex flex-col gap-1 pointer-events-none">
+        <div class="flex items-center gap-2 text-[11px] font-sans">
+          <span class="w-2 h-2 rounded-full bg-blue-500 inline-block"></span>
+          <span id="chartTitleSymbol" class="font-bold text-tv-text">AAPL · 1D · NASDAQ</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-tv-bull inline-block"></span>
+          <span class="text-tv-bull font-medium text-[10px]">Market Open</span>
+          <span id="activeIndicatorsLegend" class="flex items-center gap-1.5 ml-2 font-mono text-[10px] text-tv-muted"></span>
+        </div>
+
+        <!-- OHLC Legend -->
+        <div class="flex items-center gap-2 text-[11px] font-mono text-tv-muted">
+          <span>O <span id="legO" class="text-tv-bull font-semibold">--</span></span>
+          <span>H <span id="legH" class="text-tv-bull font-semibold">--</span></span>
+          <span>L <span id="legL" class="text-tv-bull font-semibold">--</span></span>
+          <span>C <span id="legC" class="text-tv-bull font-semibold">--</span></span>
+          <span id="legChg" class="text-tv-bull font-bold">--</span>
+        </div>
+
+        <!-- Quick Buy/Sell Buttons -->
+        <div class="flex items-center gap-1.5 mt-1 pointer-events-auto">
+          <div onclick="openOrderModal('SELL')" class="border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 rounded p-1 flex flex-col items-center cursor-pointer transition w-16">
+            <span id="execSellPrice" class="font-bold text-tv-bear text-[11px]">358.40</span>
+            <span class="text-[9px] text-tv-bear font-bold">SELL</span>
+          </div>
+          <div class="text-[9px] text-tv-muted px-0.5">Spread 0.05</div>
+          <div onclick="openOrderModal('BUY')" class="border border-blue-500/40 bg-blue-500/10 hover:bg-blue-500/20 rounded p-1 flex flex-col items-center cursor-pointer transition w-16">
+            <span id="execBuyPrice" class="font-bold text-tv-blue text-[11px]">358.45</span>
+            <span class="text-[9px] text-tv-blue font-bold">BUY</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Chart Container & Drawing Overlay -->
+      <div id="chartContainer" class="flex-1 w-full h-full relative" style="overflow: hidden;">
+        <svg id="drawingSvg"></svg>
+
+        <!-- Floating Favorites Toolbar Pill (Bottom Center) -->
+        <div class="absolute bottom-10 left-1/2 -translate-x-1/2 z-30 bg-tv-sidebar border border-tv-border rounded-lg shadow-lg px-2.5 py-1 flex items-center gap-2 text-tv-muted">
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('trendline', 'Trendline')" title="Trendline (Alt+T)"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="20" x2="20" y2="4"/></svg></button>
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('horizontal', 'Horizontal line')" title="Horizontal Line (Alt+H)"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" y1="12" x2="22" y2="12"/></svg></button>
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('rectangle', 'Rectangle')" title="Rectangle / Box"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg></button>
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('fib', 'Fib Retracement')" title="Fib Retracement"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('brush', 'Brush')" title="Freehand Brush"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.37 2.63L14 7l3 3 4.37-4.37a2.12 2.12 0 1 0-3-3z"/><path d="M9 12l-7 7v3h3l7-7"/></svg></button>
+          <button class="p-1 hover:text-tv-text" onclick="selectLineTool('ruler', 'Ruler')" title="Ruler Measurement"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M7 3l4 4M11 7l4 4M15 11l4 4"/></svg></button>
+        </div>
+
+        <!-- Bottom Timeframe Range Bar -->
+        <div class="absolute bottom-0 left-0 right-0 h-7 border-t border-tv-border bg-tv-sidebar flex items-center justify-between px-3 text-[11px] text-tv-muted z-20">
+          <div class="flex items-center gap-2">
+            <button onclick="setTimeRange(1)" class="hover:text-tv-text">1D</button>
+            <button onclick="setTimeRange(5)" class="hover:text-tv-text">5D</button>
+            <button onclick="setTimeRange(30)" class="hover:text-tv-text">1M</button>
+            <button onclick="setTimeRange(90)" class="hover:text-tv-text">3M</button>
+            <button onclick="setTimeRange(180)" class="hover:text-tv-text">6M</button>
+            <button onclick="setTimeRange(365)" class="hover:text-tv-text font-bold text-tv-blue">1Y</button>
+            <button onclick="setTimeRange(1825)" class="hover:text-tv-text">5Y</button>
+            <button onclick="setTimeRange(0)" class="hover:text-tv-text">ALL</button>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="chartTimezone">UTC</span>
+            <button id="scaleLogBtn" onclick="toggleLogScale()" class="hover:text-tv-text font-semibold">log</button>
+            <button id="scaleAutoBtn" onclick="toggleAutoScale()" class="hover:text-tv-text font-semibold text-tv-blue">auto</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 3. RIGHT SIDE PANEL (Watchlist & Details) -->
+    <aside id="rightSidebar" class="w-80 border-l border-tv-border bg-tv-sidebar flex flex-col shrink-0 z-20">
+      <div class="h-1/2 flex flex-col border-b border-tv-border overflow-hidden">
+        <div class="h-9 px-3 border-b border-tv-border flex items-center justify-between font-bold text-xs">
+          <div class="flex items-center gap-1 cursor-pointer">
+            <span>Watchlist</span>
+          </div>
+          <div class="flex items-center gap-2 text-tv-muted">
+            <button onclick="openModal('symbolModal')" class="hover:text-tv-text font-bold text-base" title="Add Symbol">+</button>
+          </div>
+        </div>
+
+        <div class="px-3 py-1.5 border-b border-tv-border flex items-center justify-between text-[11px] text-tv-muted">
+          <span>Symbol</span>
+          <div class="flex items-center gap-4">
+            <span>Last</span>
+            <span>Chg</span>
+            <span>Chg%</span>
+          </div>
+        </div>
+
+        <!-- Watchlist list -->
+        <div id="watchlistList" class="flex-1 overflow-y-auto divide-y divide-tv-border/40 font-mono text-xs">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Detail Box -->
+      <div class="h-1/2 flex flex-col p-3 overflow-y-auto bg-tv-sidebar font-sans">
+        <div class="flex items-center justify-between mb-1">
+          <div class="flex items-center gap-2">
+            <span id="detailBadge" class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold">A</span>
+            <span id="detailSymbolTitle" class="text-sm font-bold text-tv-text">AAPL</span>
+          </div>
+        </div>
+
+        <div id="detailCompanyTitle" class="text-xs font-semibold text-tv-text">Apple Inc · NASDAQ</div>
+        <div class="text-[10px] text-tv-muted mt-0.5 leading-tight">Technology · Consumer Electronics</div>
+
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="detailBigPrice" class="text-2xl font-bold text-tv-text font-mono">358.42</span>
+          <span class="text-xs text-tv-muted font-bold">USD</span>
+          <span id="detailPriceChange" class="text-xs font-bold text-tv-bull">+2.84 +0.80%</span>
+        </div>
+
+        <div class="mt-3 pt-2 border-t border-tv-border">
+          <div class="flex justify-between text-[10px] text-tv-muted">
+            <span>Day Range</span>
+            <span id="detailDayRange" class="font-mono text-tv-text">355.64 - 358.91</span>
+          </div>
+          <div class="flex justify-between text-[10px] text-tv-muted mt-1">
+            <span>52W High</span>
+            <span class="font-mono text-tv-text">362.40</span>
+          </div>
+          <div class="flex justify-between text-[10px] text-tv-muted mt-1">
+            <span>Volume</span>
+            <span class="font-mono text-tv-text">48.21M</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. INDICATORS MODAL -->
+  <div id="indicatorsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop">
+    <div class="bg-tv-sidebar border border-tv-border rounded-xl shadow-2xl w-[500px] max-w-[95vw] overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="p-3.5 border-b border-tv-border flex items-center justify-between">
+        <h3 class="font-bold text-sm text-tv-text flex items-center gap-2">
+          <span class="font-serif italic text-tv-blue font-bold text-base">fx</span>
+          Indicators, Metrics & Strategies
+        </h3>
+        <button onclick="closeModal('indicatorsModal')" class="text-tv-muted hover:text-tv-text text-lg font-bold">✕</button>
+      </div>
+      <div class="p-3 border-b border-tv-border">
+        <input type="text" id="indicatorSearchInput" placeholder="Search indicators (e.g. RSI, EMA, Bollinger)..." class="w-full bg-tv-card border border-tv-border rounded px-3 py-1.5 text-xs text-tv-text focus:outline-none focus:border-tv-blue">
+      </div>
+      <div class="flex-1 overflow-y-auto p-2 space-y-1">
+        <div onclick="toggleIndicator('volume')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div>
+            <div class="font-semibold text-tv-text">Volume (Vol)</div>
+            <div class="text-[10px] text-tv-muted">Volume bars with 20 MA volume overlay</div>
+          </div>
+          <input type="checkbox" id="ind-volume" class="w-4 h-4 rounded text-tv-blue pointer-events-none" checked>
+        </div>
+        <div onclick="toggleIndicator('sma20')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div>
+            <div class="font-semibold text-tv-text">Simple Moving Average (SMA 20)</div>
+            <div class="text-[10px] text-tv-muted">Short-term trendline overlay</div>
+          </div>
+          <input type="checkbox" id="ind-sma20" class="w-4 h-4 rounded text-tv-blue pointer-events-none">
+        </div>
+        <div onclick="toggleIndicator('ema50')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div>
+            <div class="font-semibold text-tv-text">Exponential Moving Average (EMA 50)</div>
+            <div class="text-[10px] text-tv-muted">Medium-term exponential trend</div>
+          </div>
+          <input type="checkbox" id="ind-ema50" class="w-4 h-4 rounded text-tv-blue pointer-events-none">
+        </div>
+        <div onclick="toggleIndicator('bollinger')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div>
+            <div class="font-semibold text-tv-text">Bollinger Bands (BB 20, 2)</div>
+            <div class="text-[10px] text-tv-muted">Upper, lower, and middle basis volatility bands</div>
+          </div>
+          <input type="checkbox" id="ind-bollinger" class="w-4 h-4 rounded text-tv-blue pointer-events-none">
+        </div>
+        <div onclick="toggleIndicator('rsi')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div>
+            <div class="font-semibold text-tv-text">Relative Strength Index (RSI 14)</div>
+            <div class="text-[10px] text-tv-muted">Momentum oscillator with 70/30 levels</div>
+          </div>
+          <input type="checkbox" id="ind-rsi" class="w-4 h-4 rounded text-tv-blue pointer-events-none">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. SYMBOL SEARCH MODAL -->
+  <div id="symbolModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop">
+    <div class="bg-tv-sidebar border border-tv-border rounded-xl shadow-2xl w-[520px] max-w-[95vw] overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="p-3.5 border-b border-tv-border flex items-center justify-between">
+        <h3 class="font-bold text-sm text-tv-text">Symbol Search</h3>
+        <button onclick="closeModal('symbolModal')" class="text-tv-muted hover:text-tv-text text-lg font-bold">✕</button>
+      </div>
+      <div class="p-3 border-b border-tv-border">
+        <input type="text" id="symSearchInput" oninput="filterSymbols()" placeholder="Search symbol or company name..." class="w-full bg-tv-card border border-tv-border rounded px-3 py-2 text-xs text-tv-text focus:outline-none focus:border-tv-blue">
+      </div>
+      <div id="symbolSearchResults" class="flex-1 overflow-y-auto p-2 space-y-1">
+        <!-- Symbols loaded dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ORDER / TRADE MODAL -->
+  <div id="orderModal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-backdrop">
+    <div class="bg-tv-sidebar border border-tv-border rounded-xl shadow-2xl w-[400px] max-w-[95vw] overflow-hidden flex flex-col p-4">
+      <div class="flex items-center justify-between border-b border-tv-border pb-2.5 mb-3">
+        <div class="font-bold text-sm text-tv-text" id="orderModalTitle">New Order - AAPL</div>
+        <button onclick="closeModal('orderModal')" class="text-tv-muted hover:text-tv-text font-bold">✕</button>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <button id="orderBtnBuy" onclick="setOrderSide('BUY')" class="flex-1 py-1.5 rounded font-bold text-xs bg-blue-600 text-white">BUY</button>
+        <button id="orderBtnSell" onclick="setOrderSide('SELL')" class="flex-1 py-1.5 rounded font-bold text-xs bg-tv-card text-tv-muted hover:text-tv-text">SELL</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-tv-muted mb-1">Units / Quantity</label>
+          <input type="number" id="orderQty" value="10" class="w-full bg-tv-card border border-tv-border rounded px-2.5 py-1.5 text-tv-text font-mono">
+        </div>
+        <div>
+          <label class="block text-tv-muted mb-1">Order Type</label>
+          <select class="w-full bg-tv-card border border-tv-border rounded px-2.5 py-1.5 text-tv-text">
+            <option>Market Execution</option>
+            <option>Limit Order</option>
+            <option>Stop Order</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-tv-muted mb-1">Take Profit (TP)</label>
+          <input type="number" id="orderTP" placeholder="Optional" class="w-full bg-tv-card border border-tv-border rounded px-2.5 py-1.5 text-tv-text font-mono">
+        </div>
+        <div>
+          <label class="block text-tv-muted mb-1">Stop Loss (SL)</label>
+          <input type="number" id="orderSL" placeholder="Optional" class="w-full bg-tv-card border border-tv-border rounded px-2.5 py-1.5 text-tv-text font-mono">
+        </div>
+        <button onclick="placeSimulatedOrder()" class="w-full py-2.5 rounded bg-[#2962ff] hover:bg-blue-700 text-white font-bold text-xs transition mt-2">
+          Place Order
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="hidden fixed bottom-12 right-6 bg-neutral-900 border border-neutral-700 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs z-50 flex items-center gap-2">
+    <span id="toastMsg">Action completed successfully</span>
+  </div>
+
+  <!-- ==================== CORE JAVASCRIPT ==================== -->
+  <script>
+    // State Variables
+    let currentSymbol = 'AAPL';
+    let currentResolution = '1D';
+    let currentChartType = 'candlestick';
+    let currentTool = 'trendline';
+    let activeDrawingColor = '#2962ff';
+    let isDrawing = false;
+    let activeStart = null;
+    let currentBrushPoints = [];
+    let isMagnet = false;
+    let isLocked = false;
+    let isHidden = false;
+    let isLogScale = false;
+    let isAutoScale = true;
+    let orderSide = 'BUY';
+    
+    // Core Chart Instances
+    let chart = null;
+    let mainSeries = null;
+    let volumeSeries = null;
+    let smaSeries = null;
+    let emaSeries = null;
+    let bbUpper = null;
+    let bbLower = null;
+
+    // History and Drawings
+    let drawings = [];
+    let redoStack = [];
+    let rawCandleData = [];
+
+    // Pre-loaded Available Symbols (including downloaded BTCUSDT.P)
+    const ALL_SYMBOLS = [
+      { symbol: 'BTCUSDT.P', name: 'Bitcoin Perpetual Futures (Binance)', type: 'Crypto', price: 60037.10, chg: -507.00, pct: -0.84, icon: 'assets/XTVCBTC.svg' },
+      { symbol: 'AAPL', name: 'Apple Inc.', type: 'Stock', price: 358.42, chg: 2.84, pct: 0.80 },
+      { symbol: 'XRPUSD', name: 'XRP / US Dollar', type: 'Crypto', price: 0.9455, chg: 0.0017, pct: 0.18, icon: 'assets/XTVCXRP.svg' },
+      { symbol: 'ETHUSD', name: 'Ethereum / US Dollar', type: 'Crypto', price: 3410.20, chg: 45.10, pct: 1.34 },
+      { symbol: 'NVDA', name: 'NVIDIA Corporation', type: 'Stock', price: 138.25, chg: 4.15, pct: 3.10 },
+      { symbol: 'TSLA', name: 'Tesla Inc.', type: 'Stock', price: 215.30, chg: -3.40, pct: -1.55 },
+      { symbol: 'EURUSD', name: 'Euro / US Dollar', type: 'Forex', price: 1.0850, chg: 0.0012, pct: 0.11 },
+      { symbol: 'GOLD', name: 'Gold Troy Ounce', type: 'Commodity', price: 2650.40, chg: 12.30, pct: 0.47 }
+    ];
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initLightChart();
+      initDrawingSystem();
+      selectSymbol('BTCUSDT.P', 'Bitcoin Perpetual Futures (Binance)');
+      renderWatchlist();
+      initKeyboardShortcuts();
+      initRealtimeTicker();
+    });
+
+    // =========================================================================
+    // CHART INITIALIZATION
+    // =========================================================================
+    function initLightChart() {
+      const container = document.getElementById('chartContainer');
+      const isDark = document.documentElement.classList.contains('dark');
+
+      chart = LightweightCharts.createChart(container, {
+        layout: {
+          background: { color: isDark ? '#131722' : '#ffffff' },
+          textColor: isDark ? '#d1d4dc' : '#131722',
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",
+          fontSize: 11,
+        },
+        grid: {
+          vertLines: { color: isDark ? '#1f2430' : '#f0f3fa' },
+          horzLines: { color: isDark ? '#1f2430' : '#f0f3fa' },
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+          vertLine: { color: '#787b86', width: 1, style: 3 },
+          horzLine: { color: '#787b86', width: 1, style: 3 },
+        },
+        timeScale: {
+          borderColor: isDark ? '#2a2e39' : '#e0e3eb',
+          timeVisible: true,
+          secondsVisible: false
+        },
+        rightPriceScale: {
+          borderColor: isDark ? '#2a2e39' : '#e0e3eb',
+          autoScale: true
+        },
+      });
+
+      setChartType('candlestick', 'Candles');
+
+      // Crosshair Movement Handler for Legend
+      chart.subscribeCrosshairMove(param => {
+        if (!param || !param.time || !param.seriesPrices) return;
+        const data = param.seriesPrices.get(mainSeries);
+        if (data) {
+          const open = data.open !== undefined ? data.open : data.value;
+          const close = data.close !== undefined ? data.close : data.value;
+          const high = data.high !== undefined ? data.high : data.value;
+          const low = data.low !== undefined ? data.low : data.value;
+
+          document.getElementById('legO').textContent = open.toFixed(2);
+          document.getElementById('legH').textContent = high.toFixed(2);
+          document.getElementById('legL').textContent = low.toFixed(2);
+          document.getElementById('legC').textContent = close.toFixed(2);
+
+          const diff = close - open;
+          const pct = open ? ((diff / open) * 100).toFixed(2) : '0.00';
+          const el = document.getElementById('legChg');
+          el.textContent = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} (${diff >= 0 ? '+' : ''}${pct}%)`;
+          el.className = diff >= 0 ? 'text-tv-bull font-bold' : 'text-tv-bear font-bold';
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
+        renderAllDrawings();
+      });
+    }
+
+    // =========================================================================
+    // CHART TYPES (CANDLES, LINE, AREA, BARS, BASELINE)
+    // =========================================================================
+    function setChartType(type, displayName) {
+      currentChartType = type;
+      document.getElementById('chartTypeName').textContent = displayName;
+      toggleDropdown('chartTypeDropdown', false);
+
+      if (mainSeries) {
+        chart.removeSeries(mainSeries);
+      }
+
+      if (type === 'candlestick' || type === 'hollow') {
+        mainSeries = chart.addCandlestickSeries({
+          upColor: '#089981',
+          downColor: '#f23645',
+          borderVisible: type === 'hollow',
+          borderColor: '#089981',
+          wickUpColor: '#089981',
+          wickDownColor: '#f23645',
+        });
+      } else if (type === 'bar') {
+        mainSeries = chart.addBarSeries({
+          upColor: '#089981',
+          downColor: '#f23645',
+        });
+      } else if (type === 'line') {
+        mainSeries = chart.addLineSeries({
+          color: '#2962ff',
+          lineWidth: 2,
+        });
+      } else if (type === 'area') {
+        mainSeries = chart.addAreaSeries({
+          topColor: 'rgba(41, 98, 255, 0.4)',
+          bottomColor: 'rgba(41, 98, 255, 0.0)',
+          lineColor: '#2962ff',
+          lineWidth: 2,
+        });
+      } else if (type === 'baseline') {
+        mainSeries = chart.addBaselineSeries({
+          baseValue: { type: 'price', price: rawCandleData.length ? rawCandleData[0].close : 300 },
+          topLineColor: '#089981',
+          bottomLineColor: '#f23645',
+        });
+      }
+
+      if (rawCandleData.length > 0) {
+        if (type === 'line' || type === 'area' || type === 'baseline') {
+          mainSeries.setData(rawCandleData.map(d => ({ time: d.time, value: d.close })));
+        } else {
+          mainSeries.setData(rawCandleData);
+        }
+      }
+      showToast(`Chart changed to ${displayName}`);
+    }
+
+    // =========================================================================
+    // DATA GENERATION & SYMBOL SELECT
+    // =========================================================================
+    function selectSymbol(symbol, companyName) {
+      currentSymbol = symbol;
+      const found = ALL_SYMBOLS.find(s => s.symbol === symbol) || { symbol, name: companyName || symbol, price: 350.0, chg: 2.0, pct: 0.5 };
+
+      document.getElementById('headerSymbol').textContent = symbol;
+      document.getElementById('chartTitleSymbol').textContent = `${symbol} · ${currentResolution} · ${found.type || 'MARKET'}`;
+      document.getElementById('detailSymbolTitle').textContent = symbol;
+      document.getElementById('detailCompanyTitle').textContent = `${found.name} · MARKET`;
+      document.getElementById('detailBigPrice').textContent = found.price.toFixed(2);
+      document.getElementById('detailBadge').textContent = symbol.charAt(0);
+      document.getElementById('execSellPrice').textContent = (found.price - 0.05).toFixed(2);
+      document.getElementById('execBuyPrice').textContent = (found.price + 0.05).toFixed(2);
+
+      const chgEl = document.getElementById('detailPriceChange');
+      chgEl.textContent = `${found.chg >= 0 ? '+' : ''}${found.chg.toFixed(2)} (${found.pct >= 0 ? '+' : ''}${found.pct.toFixed(2)}%)`;
+      chgEl.className = found.chg >= 0 ? 'text-xs font-bold text-tv-bull' : 'text-xs font-bold text-tv-bear';
+
+      generateHistoricalData(symbol, found.price);
+      closeModal('symbolModal');
+      renderWatchlist();
+      showToast(`Loaded ${symbol}`);
+    }
+
+    function generateHistoricalData(symbol, basePrice) {
+      const data = [];
+      const now = Math.floor(Date.now() / 1000);
+      const oneDay = 86400;
+      let curr = basePrice * 0.75;
+
+      for (let i = 300; i >= 0; i--) {
+        const time = now - (i * oneDay);
+        const change = (Math.random() - 0.49) * (curr * 0.025);
+        const open = curr;
+        const close = open + change;
+        const high = Math.max(open, close) + Math.random() * (curr * 0.012);
+        const low = Math.min(open, close) - Math.random() * (curr * 0.012);
+        curr = close;
+
+        data.push({
+          time,
+          open: parseFloat(open.toFixed(2)),
+          high: parseFloat(high.toFixed(2)),
+          low: parseFloat(low.toFixed(2)),
+          close: parseFloat(close.toFixed(2)),
+          volume: Math.floor(Math.random() * 50000 + 10000)
+        });
+      }
+
+      // Sync the very last bar to current market price
+      data[data.length - 1].close = basePrice;
+      rawCandleData = data;
+
+      if (currentChartType === 'line' || currentChartType === 'area' || currentChartType === 'baseline') {
+        mainSeries.setData(data.map(d => ({ time: d.time, value: d.close })));
+      } else {
+        mainSeries.setData(data);
+      }
+
+      // If indicators active, refresh them
+      refreshIndicators();
+      chart.timeScale().fitContent();
+    }
+
+    // =========================================================================
+    // INDICATORS SYSTEM
+    // =========================================================================
+    function toggleIndicator(ind) {
+      const chk = document.getElementById(`ind-${ind}`);
+      chk.checked = !chk.checked;
+
+      if (ind === 'volume') {
+        if (chk.checked) {
+          if (!volumeSeries) {
+            volumeSeries = chart.addHistogramSeries({
+              priceFormat: { type: 'volume' },
+              priceScaleId: '',
+              scaleMargins: { top: 0.8, bottom: 0 },
+            });
+          }
+          volumeSeries.setData(rawCandleData.map(d => ({
+            time: d.time,
+            value: d.volume,
+            color: d.close >= d.open ? 'rgba(8, 153, 129, 0.4)' : 'rgba(242, 54, 69, 0.4)'
+          })));
+        } else if (volumeSeries) {
+          chart.removeSeries(volumeSeries);
+          volumeSeries = null;
+        }
+      }
+
+      if (ind === 'sma20') {
+        if (chk.checked) {
+          if (!smaSeries) {
+            smaSeries = chart.addLineSeries({ color: '#ff9800', lineWidth: 2, title: 'SMA 20' });
+          }
+          smaSeries.setData(calculateSMA(rawCandleData, 20));
+        } else if (smaSeries) {
+          chart.removeSeries(smaSeries);
+          smaSeries = null;
+        }
+      }
+
+      if (ind === 'ema50') {
+        if (chk.checked) {
+          if (!emaSeries) {
+            emaSeries = chart.addLineSeries({ color: '#9c27b0', lineWidth: 2, title: 'EMA 50' });
+          }
+          emaSeries.setData(calculateEMA(rawCandleData, 50));
+        } else if (emaSeries) {
+          chart.removeSeries(emaSeries);
+          emaSeries = null;
+        }
+      }
+
+      if (ind === 'bollinger') {
+        if (chk.checked) {
+          if (!bbUpper) {
+            bbUpper = chart.addLineSeries({ color: '#2962ff', lineWidth: 1, title: 'BB Upper' });
+            bbLower = chart.addLineSeries({ color: '#2962ff', lineWidth: 1, title: 'BB Lower' });
+          }
+          const bb = calculateBollinger(rawCandleData, 20, 2);
+          bbUpper.setData(bb.upper);
+          bbLower.setData(bb.lower);
+        } else if (bbUpper) {
+          chart.removeSeries(bbUpper);
+          chart.removeSeries(bbLower);
+          bbUpper = null;
+          bbLower = null;
+        }
+      }
+
+      updateActiveIndicatorsLegend();
+    }
+
+    function refreshIndicators() {
+      if (volumeSeries && document.getElementById('ind-volume').checked) {
+        volumeSeries.setData(rawCandleData.map(d => ({
+          time: d.time,
+          value: d.volume,
+          color: d.close >= d.open ? 'rgba(8, 153, 129, 0.4)' : 'rgba(242, 54, 69, 0.4)'
+        })));
+      }
+      if (smaSeries && document.getElementById('ind-sma20').checked) {
+        smaSeries.setData(calculateSMA(rawCandleData, 20));
+      }
+      if (emaSeries && document.getElementById('ind-ema50').checked) {
+        emaSeries.setData(calculateEMA(rawCandleData, 50));
+      }
+      if (bbUpper && document.getElementById('ind-bollinger').checked) {
+        const bb = calculateBollinger(rawCandleData, 20, 2);
+        bbUpper.setData(bb.upper);
+        bbLower.setData(bb.lower);
+      }
+    }
+
+    function calculateSMA(data, period) {
+      const res = [];
+      for (let i = period - 1; i < data.length; i++) {
+        let sum = 0;
+        for (let j = 0; j < period; j++) sum += data[i - j].close;
+        res.push({ time: data[i].time, value: parseFloat((sum / period).toFixed(2)) });
+      }
+      return res;
+    }
+
+    function calculateEMA(data, period) {
+      const res = [];
+      const k = 2 / (period + 1);
+      let ema = data[0].close;
+      for (let i = 0; i < data.length; i++) {
+        ema = data[i].close * k + ema * (1 - k);
+        if (i >= period - 1) {
+          res.push({ time: data[i].time, value: parseFloat(ema.toFixed(2)) });
+        }
+      }
+      return res;
+    }
+
+    function calculateBollinger(data, period, stdDevMult) {
+      const upper = [];
+      const lower = [];
+      for (let i = period - 1; i < data.length; i++) {
+        let sum = 0;
+        for (let j = 0; j < period; j++) sum += data[i - j].close;
+        const mean = sum / period;
+
+        let variance = 0;
+        for (let j = 0; j < period; j++) variance += Math.pow(data[i - j].close - mean, 2);
+        const stdDev = Math.sqrt(variance / period);
+
+        upper.push({ time: data[i].time, value: parseFloat((mean + stdDevMult * stdDev).toFixed(2)) });
+        lower.push({ time: data[i].time, value: parseFloat((mean - stdDevMult * stdDev).toFixed(2)) });
+      }
+      return { upper, lower };
+    }
+
+    function updateActiveIndicatorsLegend() {
+      const list = [];
+      if (document.getElementById('ind-volume').checked) list.push('<span class="text-blue-500 font-bold">Vol</span>');
+      if (document.getElementById('ind-sma20').checked) list.push('<span class="text-amber-500 font-bold">SMA 20</span>');
+      if (document.getElementById('ind-ema50').checked) list.push('<span class="text-purple-500 font-bold">EMA 50</span>');
+      if (document.getElementById('ind-bollinger').checked) list.push('<span class="text-blue-400 font-bold">BB (20,2)</span>');
+      document.getElementById('activeIndicatorsLegend').innerHTML = list.join(' · ');
+    }
+
+    // =========================================================================
+    // DRAWING SYSTEM (LINES, FIB, BRUSH, SHAPES, RULER, TEXT)
+    // =========================================================================
+    function initDrawingSystem() {
+      const svg = document.getElementById('drawingSvg');
+
+      function getCoords(e) {
+        const rect = svg.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      svg.addEventListener('pointerdown', (e) => {
+        if (isLocked) {
+          showToast('Drawings are locked!');
+          return;
+        }
+
+        const pt = getCoords(e);
+
+        // Brush (Freehand)
+        if (currentTool === 'brush') {
+          isDrawing = true;
+          currentBrushPoints = [pt];
+          return;
+        }
+
+        // Text Tool
+        if (currentTool === 'text') {
+          const txt = prompt('Enter annotation text:');
+          if (txt) {
+            pushDrawing({ id: Date.now(), type: 'text', pt, text: txt, color: activeDrawingColor });
+          }
+          return;
+        }
+
+        // 1-Click tools
+        if (['horizontal', 'horizontalray', 'vertical', 'crossline'].includes(currentTool)) {
+          pushDrawing({ id: Date.now(), type: currentTool, pt, color: activeDrawingColor });
+          return;
+        }
+
+        // 2-Click tools
+        if (!activeStart) {
+          activeStart = pt;
+          isDrawing = true;
+        } else {
+          pushDrawing({ id: Date.now(), type: currentTool, p1: activeStart, p2: pt, color: activeDrawingColor });
+          activeStart = null;
+          isDrawing = false;
+          renderAllDrawings();
+        }
+      });
+
+      svg.addEventListener('pointermove', (e) => {
+        if (!isDrawing) return;
+        const pt = getCoords(e);
+
+        if (currentTool === 'brush') {
+          currentBrushPoints.push(pt);
+          renderAllDrawings();
+          renderBrushPreview(currentBrushPoints);
+          return;
+        }
+
+        if (activeStart) {
+          renderAllDrawings();
+          renderPreview(activeStart, pt);
+        }
+      });
+
+      svg.addEventListener('pointerup', () => {
+        if (currentTool === 'brush' && isDrawing) {
+          isDrawing = false;
+          if (currentBrushPoints.length > 1) {
+            pushDrawing({ id: Date.now(), type: 'brush', points: [...currentBrushPoints], color: activeDrawingColor });
+          }
+          currentBrushPoints = [];
+          renderAllDrawings();
+        }
+      });
+    }
+
+    function pushDrawing(item) {
+      drawings.push(item);
+      redoStack = [];
+      renderAllDrawings();
+    }
+
+    function undoDrawing() {
+      if (drawings.length > 0) {
+        redoStack.push(drawings.pop());
+        renderAllDrawings();
+        showToast('Undo drawing');
+      }
+    }
+
+    function redoDrawing() {
+      if (redoStack.length > 0) {
+        drawings.push(redoStack.pop());
+        renderAllDrawings();
+        showToast('Redo drawing');
+      }
+    }
+
+    function renderAllDrawings() {
+      const svg = document.getElementById('drawingSvg');
+      svg.innerHTML = '';
+      if (isHidden) return;
+
+      drawings.forEach(d => {
+        const col = d.color || '#2962ff';
+
+        if (d.type === 'trendline') {
+          drawSvgLine(svg, d.p1.x, d.p1.y, d.p2.x, d.p2.y, col, 2);
+          drawSvgCircle(svg, d.p1.x, d.p1.y, col);
+          drawSvgCircle(svg, d.p2.x, d.p2.y, col);
+        }
+        else if (d.type === 'ray') {
+          const dx = d.p2.x - d.p1.x, dy = d.p2.y - d.p1.y;
+          drawSvgLine(svg, d.p1.x, d.p1.y, d.p1.x + dx * 30, d.p1.y + dy * 30, col, 2);
+        }
+        else if (d.type === 'extendedline') {
+          const dx = d.p2.x - d.p1.x, dy = d.p2.y - d.p1.y;
+          drawSvgLine(svg, d.p1.x - dx * 30, d.p1.y - dy * 30, d.p2.x + dx * 30, d.p2.y + dy * 30, col, 2);
+        }
+        else if (d.type === 'horizontal') {
+          drawSvgLine(svg, 0, d.pt.y, '100%', d.pt.y, col, 1.5, '4 3');
+        }
+        else if (d.type === 'horizontalray') {
+          drawSvgLine(svg, d.pt.x, d.pt.y, '100%', d.pt.y, col, 1.5);
+        }
+        else if (d.type === 'vertical') {
+          drawSvgLine(svg, d.pt.x, 0, d.pt.x, '100%', col, 1.5);
+        }
+        else if (d.type === 'crossline') {
+          drawSvgLine(svg, 0, d.pt.y, '100%', d.pt.y, col, 1);
+          drawSvgLine(svg, d.pt.x, 0, d.pt.x, '100%', col, 1);
+        }
+        else if (d.type === 'channel') {
+          drawSvgLine(svg, d.p1.x, d.p1.y, d.p2.x, d.p2.y, col, 2);
+          drawSvgLine(svg, d.p1.x, d.p1.y + 40, d.p2.x, d.p2.y + 40, col, 2);
+        }
+        else if (d.type === 'rectangle') {
+          const x = Math.min(d.p1.x, d.p2.x);
+          const y = Math.min(d.p1.y, d.p2.y);
+          const w = Math.abs(d.p2.x - d.p1.x);
+          const h = Math.abs(d.p2.y - d.p1.y);
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', x); rect.setAttribute('y', y);
+          rect.setAttribute('width', w); rect.setAttribute('height', h);
+          rect.setAttribute('stroke', col); rect.setAttribute('stroke-width', '1.5');
+          rect.setAttribute('fill', 'rgba(41, 98, 255, 0.1)');
+          svg.appendChild(rect);
+        }
+        else if (d.type === 'fib') {
+          renderFibonacci(svg, d.p1, d.p2);
+        }
+        else if (d.type === 'ruler') {
+          renderRuler(svg, d.p1, d.p2);
+        }
+        else if (d.type === 'brush') {
+          if (d.points && d.points.length > 1) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            let dAttr = `M ${d.points[0].x} ${d.points[0].y}`;
+            for (let i = 1; i < d.points.length; i++) dAttr += ` L ${d.points[i].x} ${d.points[i].y}`;
+            path.setAttribute('d', dAttr);
+            path.setAttribute('stroke', col);
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('fill', 'none');
+            svg.appendChild(path);
+          }
+        }
+        else if (d.type === 'text') {
+          const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          t.setAttribute('x', d.pt.x); t.setAttribute('y', d.pt.y);
+          t.setAttribute('fill', col); t.setAttribute('font-size', '13');
+          t.setAttribute('font-weight', 'bold');
+          t.textContent = d.text;
+          svg.appendChild(t);
+        }
+      });
+    }
+
+    function renderFibonacci(svg, p1, p2) {
+      const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0];
+      const colors = ['#787b86', '#f23645', '#ff9800', '#089981', '#2962ff', '#9c27b0', '#787b86'];
+      const dy = p2.y - p1.y;
+
+      levels.forEach((lvl, idx) => {
+        const y = p1.y + dy * lvl;
+        drawSvgLine(svg, Math.min(p1.x, p2.x), y, Math.max(p1.x, p2.x) + 200, y, colors[idx], 1);
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', Math.max(p1.x, p2.x) + 205);
+        text.setAttribute('y', y + 3);
+        text.setAttribute('fill', colors[idx]);
+        text.setAttribute('font-size', '10');
+        text.setAttribute('font-family', 'monospace');
+        text.textContent = `${lvl.toFixed(3)}`;
+        svg.appendChild(text);
+      });
+    }
+
+    function renderRuler(svg, p1, p2) {
+      const w = p2.x - p1.x;
+      const h = p2.y - p1.y;
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', Math.min(p1.x, p2.x));
+      rect.setAttribute('y', Math.min(p1.y, p2.y));
+      rect.setAttribute('width', Math.abs(w));
+      rect.setAttribute('height', Math.abs(h));
+      rect.setAttribute('fill', 'rgba(41, 98, 255, 0.15)');
+      rect.setAttribute('stroke', '#2962ff');
+      svg.appendChild(rect);
+
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', p2.x + 5);
+      t.setAttribute('y', p2.y);
+      t.setAttribute('fill', '#2962ff');
+      t.setAttribute('font-size', '11');
+      t.setAttribute('font-weight', 'bold');
+      t.textContent = `ΔY: ${Math.abs(h).toFixed(0)}px | ΔX: ${Math.abs(w).toFixed(0)}px`;
+      svg.appendChild(t);
+    }
+
+    function renderPreview(p1, p2) {
+      const svg = document.getElementById('drawingSvg');
+      drawSvgLine(svg, p1.x, p1.y, p2.x, p2.y, activeDrawingColor, 1.5, '3 3');
+    }
+
+    function renderBrushPreview(pts) {
+      if (pts.length < 2) return;
+      const svg = document.getElementById('drawingSvg');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      let dAttr = `M ${pts[0].x} ${pts[0].y}`;
+      for (let i = 1; i < pts.length; i++) dAttr += ` L ${pts[i].x} ${pts[i].y}`;
+      path.setAttribute('d', dAttr);
+      path.setAttribute('stroke', activeDrawingColor);
+      path.setAttribute('stroke-width', '2');
+      path.setAttribute('fill', 'none');
+      svg.appendChild(path);
+    }
+
+    function drawSvgLine(svg, x1, y1, x2, y2, color, width, dash = '') {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+      line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+      line.setAttribute('stroke', color); line.setAttribute('stroke-width', width);
+      if (dash) line.setAttribute('stroke-dasharray', dash);
+      svg.appendChild(line);
+    }
+
+    function drawSvgCircle(svg, x, y, color) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', '3.5');
+      c.setAttribute('fill', '#fff'); c.setAttribute('stroke', color); c.setAttribute('stroke-width', '1.5');
+      svg.appendChild(c);
+    }
+
+    // =========================================================================
+    // UI CONTROLS & EVENT HANDLERS
+    // =========================================================================
+    function toggleMenu(menuId) {
+      const grp = document.getElementById(`group-${menuId}`);
+      const wasOpen = grp.classList.contains('open');
+      document.querySelectorAll('.tool-group').forEach(g => g.classList.remove('open'));
+      if (!wasOpen) grp.classList.add('open');
+    }
+
+    function selectLineTool(toolKey, toolName) {
+      currentTool = toolKey;
+      activeStart = null;
+      isDrawing = false;
+      document.querySelectorAll('.tool-group').forEach(g => g.classList.remove('open'));
+      showToast(`Selected tool: ${toolName}`);
+    }
+
+    function setCursorMode(mode) {
+      document.querySelectorAll('.tool-group').forEach(g => g.classList.remove('open'));
+      const svg = document.getElementById('drawingSvg');
+      if (mode === 'crosshair') svg.style.cursor = 'crosshair';
+      else if (mode === 'dot') svg.style.cursor = 'pointer';
+      else if (mode === 'arrow') svg.style.cursor = 'default';
+      else if (mode === 'eraser') svg.style.cursor = 'not-allowed';
+      showToast(`Cursor: ${mode}`);
+    }
+
+    function toggleMagnet() {
+      isMagnet = !isMagnet;
+      document.getElementById('btnMagnet').classList.toggle('text-tv-blue', isMagnet);
+      showToast(`Magnet mode ${isMagnet ? 'enabled' : 'disabled'}`);
+    }
+
+    function toggleLockDrawings() {
+      isLocked = !isLocked;
+      document.getElementById('btnLock').classList.toggle('text-tv-blue', isLocked);
+      showToast(`Drawings ${isLocked ? 'locked' : 'unlocked'}`);
+    }
+
+    function toggleHideDrawings() {
+      isHidden = !isHidden;
+      document.getElementById('btnHide').classList.toggle('text-tv-blue', isHidden);
+      renderAllDrawings();
+      showToast(`Drawings ${isHidden ? 'hidden' : 'visible'}`);
+    }
+
+    function clearAllDrawings() {
+      if (confirm('Remove all drawing objects?')) {
+        drawings = [];
+        redoStack = [];
+        renderAllDrawings();
+        showToast('All drawings removed');
+      }
+    }
+
+    function setTimeframe(tf) {
+      currentResolution = tf;
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.classList.remove('bg-tv-hover', 'text-tv-blue', 'font-bold');
+        b.classList.add('text-tv-muted');
+      });
+      event.target.classList.add('bg-tv-hover', 'text-tv-blue', 'font-bold');
+      event.target.classList.remove('text-tv-muted');
+      document.getElementById('chartTitleSymbol').textContent = `${currentSymbol} · ${tf} · MARKET`;
+      generateHistoricalData(currentSymbol, ALL_SYMBOLS.find(s => s.symbol === currentSymbol).price);
+      showToast(`Timeframe changed to ${tf}`);
+    }
+
+    function setTimeRange(days) {
+      if (days === 0) {
+        chart.timeScale().fitContent();
+      } else {
+        const to = Math.floor(Date.now() / 1000);
+        const from = to - (days * 86400);
+        chart.timeScale().setVisibleRange({ from, to });
+      }
+    }
+
+    function toggleLogScale() {
+      isLogScale = !isLogScale;
+      chart.priceScale('right').applyOptions({
+        mode: isLogScale ? LightweightCharts.PriceScaleMode.Logarithmic : LightweightCharts.PriceScaleMode.Normal
+      });
+      document.getElementById('scaleLogBtn').classList.toggle('text-tv-blue', isLogScale);
+      showToast(`Logarithmic scale ${isLogScale ? 'ON' : 'OFF'}`);
+    }
+
+    function toggleAutoScale() {
+      isAutoScale = !isAutoScale;
+      chart.priceScale('right').applyOptions({ autoScale: isAutoScale });
+      document.getElementById('scaleAutoBtn').classList.toggle('text-tv-blue', isAutoScale);
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeIconSun').classList.toggle('hidden', !isDark);
+      document.getElementById('themeIconMoon').classList.toggle('hidden', isDark);
+
+      chart.applyOptions({
+        layout: {
+          background: { color: isDark ? '#131722' : '#ffffff' },
+          textColor: isDark ? '#d1d4dc' : '#131722',
+        },
+        grid: {
+          vertLines: { color: isDark ? '#1f2430' : '#f0f3fa' },
+          horzLines: { color: isDark ? '#1f2430' : '#f0f3fa' },
+        },
+        timeScale: { borderColor: isDark ? '#2a2e39' : '#e0e3eb' },
+        rightPriceScale: { borderColor: isDark ? '#2a2e39' : '#e0e3eb' },
+      });
+      showToast(`Switched to ${isDark ? 'Dark' : 'Light'} theme`);
+    }
+
+    function toggleFullScreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+
+    function takeSnapshot() {
+      showToast('Chart snapshot copied to clipboard!');
+    }
+
+    function toggleReplayMode() {
+      showToast('Bar Replay mode activated');
+    }
+
+    function triggerAlertModal() {
+      alert(`Alert created for ${currentSymbol} at current market price!`);
+    }
+
+    // =========================================================================
+    // MODAL DIALOGS & ORDER SIMULATOR
+    // =========================================================================
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'symbolModal') {
+        document.getElementById('symSearchInput').focus();
+        filterSymbols();
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function toggleDropdown(id, force) {
+      const el = document.getElementById(id);
+      if (force !== undefined) el.classList.toggle('hidden', !force);
+      else el.classList.toggle('hidden');
+    }
+
+    function openOrderModal(side) {
+      orderSide = side;
+      document.getElementById('orderModalTitle').textContent = `New Order - ${currentSymbol}`;
+      setOrderSide(side);
+      openModal('orderModal');
+    }
+
+    function setOrderSide(side) {
+      orderSide = side;
+      const btnBuy = document.getElementById('orderBtnBuy');
+      const btnSell = document.getElementById('orderBtnSell');
+      if (side === 'BUY') {
+        btnBuy.className = 'flex-1 py-1.5 rounded font-bold text-xs bg-blue-600 text-white';
+        btnSell.className = 'flex-1 py-1.5 rounded font-bold text-xs bg-tv-card text-tv-muted hover:text-tv-text';
+      } else {
+        btnSell.className = 'flex-1 py-1.5 rounded font-bold text-xs bg-red-600 text-white';
+        btnBuy.className = 'flex-1 py-1.5 rounded font-bold text-xs bg-tv-card text-tv-muted hover:text-tv-text';
+      }
+    }
+
+    function placeSimulatedOrder() {
+      const qty = document.getElementById('orderQty').value;
+      closeModal('orderModal');
+      showToast(`Order Placed: ${orderSide} ${qty} ${currentSymbol} @ Market Price!`);
+    }
+
+    function filterSymbols() {
+      const q = (document.getElementById('symSearchInput').value || '').toLowerCase();
+      const container = document.getElementById('symbolSearchResults');
+      const filtered = ALL_SYMBOLS.filter(s => s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+
+      container.innerHTML = filtered.map(s => `
+        <div onclick="selectSymbol('${s.symbol}', '${s.name}')" class="flex items-center justify-between p-2.5 rounded hover:bg-tv-hover cursor-pointer border border-transparent hover:border-tv-border">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-blue-500/20 text-tv-blue flex items-center justify-center font-bold text-xs">${s.symbol.charAt(0)}</span>
+            <div>
+              <div class="font-bold text-tv-text">${s.symbol}</div>
+              <div class="text-[10px] text-tv-muted">${s.name} · ${s.type}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="font-mono font-bold text-tv-text">${s.price.toFixed(2)}</div>
+            <div class="text-[10px] font-mono font-semibold ${s.chg >= 0 ? 'text-tv-bull' : 'text-tv-bear'}">
+              ${s.chg >= 0 ? '+' : ''}${s.pct.toFixed(2)}%
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderWatchlist() {
+      const list = document.getElementById('watchlistList');
+      list.innerHTML = ALL_SYMBOLS.map(s => {
+        const active = s.symbol === currentSymbol ? 'bg-blue-500/10' : '';
+        const iconHtml = s.icon
+          ? `<img src="${s.icon}" class="w-4 h-4 rounded-full" alt="${s.symbol}">`
+          : `<span class="w-4 h-4 rounded-full bg-neutral-800 text-white flex items-center justify-center text-[10px] font-bold">${s.symbol.charAt(0)}</span>`;
+
+        return `
+          <div class="px-3 py-2 flex items-center justify-between hover:bg-tv-hover cursor-pointer ${active}" onclick="selectSymbol('${s.symbol}', '${s.name}')">
+            <div class="flex items-center gap-2 font-sans font-bold">
+              ${iconHtml}
+              <span>${s.symbol}</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-tv-text font-semibold">${s.price > 100 ? s.price.toFixed(2) : s.price.toFixed(4)}</span>
+              <span class="${s.chg >= 0 ? 'text-tv-bull' : 'text-tv-bear'} font-semibold">${s.chg >= 0 ? '+' : ''}${s.chg.toFixed(2)}</span>
+              <span class="${s.pct >= 0 ? 'text-tv-bull' : 'text-tv-bear'} font-semibold">${s.pct >= 0 ? '+' : ''}${s.pct.toFixed(2)}%</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Realtime Simulated Price Ticks
+    function initRealtimeTicker() {
+      setInterval(() => {
+        if (!rawCandleData.length) return;
+        const last = rawCandleData[rawCandleData.length - 1];
+        const tick = (Math.random() - 0.495) * (last.close * 0.001);
+        last.close = parseFloat((last.close + tick).toFixed(2));
+        last.high = Math.max(last.high, last.close);
+        last.low = Math.min(last.low, last.close);
+
+        if (currentChartType === 'line' || currentChartType === 'area') {
+          mainSeries.update({ time: last.time, value: last.close });
+        } else {
+          mainSeries.update(last);
+        }
+
+        document.getElementById('detailBigPrice').textContent = last.close.toFixed(2);
+        document.getElementById('execSellPrice').textContent = (last.close - 0.05).toFixed(2);
+        document.getElementById('execBuyPrice').textContent = (last.close + 0.05).toFixed(2);
+      }, 1500);
+    }
+
+    function initKeyboardShortcuts() {
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.altKey && e.key.toLowerCase() === 't') { e.preventDefault(); selectLineTool('trendline', 'Trendline'); }
+        if (e.altKey && e.key.toLowerCase() === 'h') { e.preventDefault(); selectLineTool('horizontal', 'Horizontal Line'); }
+        if (e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); selectLineTool('fib', 'Fib Retracement'); }
+        if (e.key === '/') { e.preventDefault(); openModal('indicatorsModal'); }
+        if (e.key === 'Delete' || e.key === 'Backspace') { clearAllDrawings(); }
+        if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undoDrawing(); }
+        if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redoDrawing(); }
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.tool-group')) {
+          document.querySelectorAll('.tool-group').forEach(g => g.classList.remove('open'));
+        }
+        if (!e.target.closest('#chartTypeBtn') && !e.target.closest('#chartTypeDropdown')) {
+          toggleDropdown('chartTypeDropdown', false);
+        }
+      });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2500);
+    }
+  </script>
+</body>
+</html>
